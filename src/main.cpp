@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+#include "core/Clock.h"
 #include "core/ITask.h"
 #include "tasks/MockAlertTask.h"
 #include "tasks/MockTriggerTask.h"
@@ -24,11 +25,13 @@ void setup() {
   pinMode(kPotentiometerPin, INPUT);  // Reserved for the real sensor task.
 
   for (ITask* task : tasks) {
-    if (!task->start()) {
-      Serial.printf("Failed to start %s\n", task->name());
+    const bool started = task->start();
+    const auto timestamp = formatClock(nowUs());
+    Serial.printf("%s %s (uptime: %s)\n",
+                  started ? "Started" : "Failed to start", task->name(), timestamp.c_str());
+    if (!started) {
       return;
     }
-    Serial.printf("Started %s\n", task->name());
   }
 }
 
