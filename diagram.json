@@ -32,7 +32,7 @@
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
     [ "esp:RX", "$serialMonitor:TX", "", [] ],
-    [ "pot1:VCC", "esp:3V3", "red", [] ],
+    [ "pot1:VCC", "esp:3V3.1", "red", [] ],
     [ "pot1:GND", "esp:GND.1", "red", [ "v76.8", "h205.38" ] ],
     [ "pot1:SIG", "esp:0", "green", [ "v105.6", "h195.38" ] ],
     [ "r1:2", "led1:A", "green", [] ],
