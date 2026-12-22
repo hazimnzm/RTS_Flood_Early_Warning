@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstdint>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include "core/ITask.h"
 
 class MockAlertTask final : public ITask {
@@ -9,17 +13,16 @@ class MockAlertTask final : public ITask {
   MockAlertTask& operator=(const MockAlertTask&) = delete;
 
   const char* name() const override;
-  UBaseType_t priority() const override;
-  uint32_t stackSize() const override;
+  UBaseType_t priority() const;
+  uint32_t stackSize() const;
   bool start() override;
-  TaskHandle_t handle() const override;
-  void release() override;
-
- protected:
-  void run() override;
-  void waitForRelease() override;
+  TaskHandle_t handle() const;
+  void release();
 
  private:
+  void run();
+  void waitForRelease();
+
   const uint8_t ledPin_;
   const uint8_t buzzerPin_;
   const unsigned int toneHz_;

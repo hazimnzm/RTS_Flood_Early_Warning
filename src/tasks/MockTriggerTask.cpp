@@ -1,6 +1,8 @@
 #include "tasks/MockTriggerTask.h"
 
-MockTriggerTask::MockTriggerTask(TickType_t periodTicks, ITask& alertTask)
+#include "tasks/MockAlertTask.h"
+
+MockTriggerTask::MockTriggerTask(TickType_t periodTicks, MockAlertTask& alertTask)
     : periodTicks_(periodTicks), alertTask_(alertTask) {}
 
 const char* MockTriggerTask::name() const {
