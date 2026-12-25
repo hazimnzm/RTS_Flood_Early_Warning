@@ -1,0 +1,29 @@
+ESP-ROM:esp32c3-api1-20210207
+Build:Feb  7 2021
+rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fcd6100,len:0x420
+load:0x403ce000,len:0x90c
+load:0x403d0000,len:0x2370
+entry 0x403ce000
+# AT03 warning control rig (real AT02)
+task,job,release_us,start_us,finish_us,start_delay_us,response_us,deadline_met,siren
+AT03,1,4816307,4816364,4817400,57,1093,YES,ON
+AT02,42,4814174,4815261,4818493,1087,4319,YES,-
+# Confirmed level_mm=1250 rise_mm=60 at03_inside_at02=yes siren_correct=yes
+AT03,2,6516308,6516365,6517401,57,1093,YES,OFF
+AT02,59,6514174,6515261,6518494,1087,4320,YES,-
+# Cleared level_mm=1390 rise_mm=0 at03_inside_at02=yes siren_correct=yes
+AT03,3,14516307,14516364,14517400,57,1093,YES,ON
+AT02,139,14514174,14515261,14518493,1087,4319,YES,-
+# Confirmed level_mm=2502 rise_mm=57 at03_inside_at02=yes siren_correct=yes
+AT03,4,16716308,16716365,16717401,57,1093,YES,OFF
+AT02,161,16714174,16715261,16718494,1087,4320,YES,-
+# Cleared level_mm=1540 rise_mm=-150 at03_inside_at02=yes siren_correct=yes
+# AT03 jobs=4 deadline_misses=0 worst_response_us=1093 lost_messages=0
+# CHECK events: PASS
+# CHECK AT03 deadlines: PASS
+# CHECK AT03 preempts AT02: PASS
+# CHECK siren state: PASS
+# RESULT: PASS
