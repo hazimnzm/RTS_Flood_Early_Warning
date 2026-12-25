@@ -2,7 +2,7 @@
 
 #include "core/Clock.h"
 #include "core/ITask.h"
-#include "tasks/MockAlertTask.h"
+#include "../include/mocktasks/MockAlertTask.h"
 #include "tasks/MockTriggerTask.h"
 
 namespace {
