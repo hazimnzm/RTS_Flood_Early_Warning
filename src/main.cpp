@@ -1,10 +1,11 @@
 #include <Arduino.h>
 
-#include "core/Clock.h"
+#include "core/Clock.h"d
 #include "core/CpuLoad.h"
 #include "core/ITask.h"
 #include "core/SharedSensorData.h"
 #include "tasks/FloodAnalysisTask.h"
+#include "tasks/MonitoringLoggingTask.h"
 #include "tasks/SensorAcquisitionTask.h"
 #include "tasks/WarningControlTask.h"
 
@@ -29,9 +30,7 @@ void setup() {
 
   // AT02 sends Confirmed/Cleared events here for AT03 to act on.
   QueueHandle_t floodQueue = xQueueCreate(4, sizeof(FloodEvent));
-  // Both tasks require a log queue to start. Nobody drains it yet, so records
-  // aren't printed and new records are dropped once the queue fills.
-  // TODO: Connect the real logger to this queue.
+  // AT02 and AT03 send LogRecord items here for AT04 to print.
   QueueHandle_t logQueue = xQueueCreate(32, sizeof(LogRecord));
 
   if (floodQueue == nullptr || logQueue == nullptr) {
@@ -58,7 +57,10 @@ void setup() {
       sensorData, logQueue, epoch, SensorAcquisitionConfig{kPotentiometerPin, iterationsPerMs});
   static WarningControlTask warningTask(
       floodQueue, logQueue, WarningControlConfig{kLedPin, kBuzzerPin, kAlertToneHz});
+  static MonitoringLoggingTask monitoringTask(logQueue);
 
+  // Start AT04 first so it is waiting for records, then AT03 before AT02.
+  ITask* const tasks[] = {&monitoringTask, &warningTask, &analysisTask};
   // Start consumers before their producers.
   ITask* const tasks[] = {&warningTask, &analysisTask, &sensorTask};
   for (ITask* task : tasks) {
