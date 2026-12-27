@@ -1,6 +1,6 @@
 #include <Arduino.h>
 
-#include "core/Clock.h"d
+#include "core/Clock.h"
 #include "core/CpuLoad.h"
 #include "core/ITask.h"
 #include "core/SharedSensorData.h"
@@ -49,6 +49,8 @@ void setup() {
   const uint32_t iterationsPerMs = measureIterationsPerMs();
   // Give startup 50 ms before the periodic tasks' first scheduled release.
   const ScheduleEpoch epoch = captureScheduleEpoch(pdMS_TO_TICKS(50));
+
+
   // Construct the task objects with their shared dependencies. start() below
   // creates the FreeRTOS tasks; these objects must outlive setup().
   static FloodAnalysisTask analysisTask(sensorData, floodQueue, logQueue, epoch,
@@ -60,9 +62,8 @@ void setup() {
   static MonitoringLoggingTask monitoringTask(logQueue);
 
   // Start AT04 first so it is waiting for records, then AT03 before AT02.
-  ITask* const tasks[] = {&monitoringTask, &warningTask, &analysisTask};
-  // Start consumers before their producers.
-  ITask* const tasks[] = {&warningTask, &analysisTask, &sensorTask};
+  ITask* const tasks[] = {&sensorTask, &monitoringTask, &warningTask, &analysisTask};
+
   for (ITask* task : tasks) {
     const bool started = task->start();
     const auto timestamp = formatClock(nowUs());
