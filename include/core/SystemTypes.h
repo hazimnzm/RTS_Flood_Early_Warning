@@ -28,6 +28,10 @@ struct FloodEvent {
 
 // Everyone -> AT04, sent through a FreeRTOS queue.
 enum class LogType : uint8_t { JobTiming, FloodConfirmed, FloodCleared, SensorFault };
+enum class LogFormat : uint8_t {
+  Csv,    // Raw CSV for recording / Excel / Python analysis
+  Pretty  // Colored, aligned output with MM:SS.mmm_uuu timestamps
+};
 struct LogRecord {
   LogType type;
   TaskId task;
