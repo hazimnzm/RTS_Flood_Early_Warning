@@ -1,10 +1,12 @@
 #include <Arduino.h>
 
-#include "core/Clock.h"
+#include "core/Clock.h"d
+#include "core/CpuLoad.h"
 #include "core/ITask.h"
 #include "core/SharedSensorData.h"
 #include "tasks/FloodAnalysisTask.h"
 #include "tasks/MonitoringLoggingTask.h"
+#include "tasks/SensorAcquisitionTask.h"
 #include "tasks/WarningControlTask.h"
 
 namespace {
@@ -16,10 +18,10 @@ constexpr unsigned int kAlertToneHz = 2000;
 
 void setup() {
   Serial.begin(115200);
-  pinMode(kPotentiometerPin, INPUT);  // Reserved for the real sensor task.
+  analogReadResolution(12);
 
-  // This is a buffer, not a task. AT02 reads it; the future sensor task will
-  // write to it. Static storage keeps the buffer alive after setup() returns.
+  // AT01 writes readings here and AT02 snapshots them. Static storage keeps the
+  // buffer alive after setup() returns.
   static SharedSensorData sensorData;
   if (!sensorData.begin()) {
     Serial.println("Failed to initialize shared sensor data");
@@ -43,18 +45,24 @@ void setup() {
     return;
   }
 
-  // Give startup 50 ms before AT02's first scheduled release.
+  // Calibrate before capturing the common epoch so task releases stay aligned.
+  const uint32_t iterationsPerMs = measureIterationsPerMs();
+  // Give startup 50 ms before the periodic tasks' first scheduled release.
   const ScheduleEpoch epoch = captureScheduleEpoch(pdMS_TO_TICKS(50));
   // Construct the task objects with their shared dependencies. start() below
   // creates the FreeRTOS tasks; these objects must outlive setup().
   static FloodAnalysisTask analysisTask(sensorData, floodQueue, logQueue, epoch,
                                        FloodAnalysisConfig{});
+  static SensorAcquisitionTask sensorTask(
+      sensorData, logQueue, epoch, SensorAcquisitionConfig{kPotentiometerPin, iterationsPerMs});
   static WarningControlTask warningTask(
       floodQueue, logQueue, WarningControlConfig{kLedPin, kBuzzerPin, kAlertToneHz});
   static MonitoringLoggingTask monitoringTask(logQueue);
 
   // Start AT04 first so it is waiting for records, then AT03 before AT02.
   ITask* const tasks[] = {&monitoringTask, &warningTask, &analysisTask};
+  // Start consumers before their producers.
+  ITask* const tasks[] = {&warningTask, &analysisTask, &sensorTask};
   for (ITask* task : tasks) {
     const bool started = task->start();
     const auto timestamp = formatClock(nowUs());
