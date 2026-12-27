@@ -11,7 +11,7 @@ namespace {
 //Change value to toggle Csv or Pretty log format
 //LogFormat::Pretty
 //LogFormat::Csv
-LogFormat gLogFormat = LogFormat::Pretty;
+LogFormat gLogFormat = LogFormat::Csv;
 
 constexpr char kReset[] = "\x1b[0m";
 constexpr char kDim[] = "\x1b[2m";
