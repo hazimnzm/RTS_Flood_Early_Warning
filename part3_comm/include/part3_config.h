@@ -15,6 +15,9 @@ enum CommPolicy { POLICY_FIFO, POLICY_URGENT_FIRST };
 
 enum MsgType { MSG_ROUTINE, MSG_URGENT };
 
+// What AT03 must do. Lets a routine "flood cleared" message still reach AT03.
+enum MsgAction { ACTION_NONE, ACTION_SIREN_ON, ACTION_SIREN_OFF };
+
 struct CommMessage {
   int msg_id;          // unique, increasing
   MsgType type;
@@ -22,6 +25,7 @@ struct CommMessage {
   float link_start_ms; // set by LinkTask when transmission begins
   float recv_done_ms;  // set by AT03 (urgent) or AT04 (routine)
   int water_level_cm;  // payload, 0-300
+  MsgAction action;    // ACTION_NONE for routine logs
 };
 
 // Switch to POLICY_URGENT_FIRST for the second run, then rebuild.
