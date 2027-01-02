@@ -12,6 +12,8 @@
 #include "core/SystemTypes.h"
 #include "tasks/FloodDetector.h"
 
+struct CommMessage;  // defined in part3_config.h
+
 struct FloodAnalysisConfig {
   FloodDetectorConfig detector;
   // Synthetic CPU load around the detector, from measureIterationsPerMs().

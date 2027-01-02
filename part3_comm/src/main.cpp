@@ -64,7 +64,7 @@ void setup() {
 
   static FloodAnalysisTask at02(sensorData, floodQueue, epoch, FloodAnalysisConfig{});
   static SensorAcquisitionTask at01(sensorData, epoch, SensorAcquisitionConfig{iterationsPerMs});
-  static WarningControlTask at03(floodQueue, logQueue, WarningControlConfig{9, 18, 2000});
+  static WarningControlTask at03(WarningControlConfig{9, 18, 2000});
   static MonitoringLoggingTask at04(logQueue);
 
   ITask* const tasks[] = {&at01, &at04, &at03, &at02};

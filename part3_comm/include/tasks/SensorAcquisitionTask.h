@@ -9,6 +9,8 @@
 #include "core/ScheduleEpoch.h"
 #include "core/SharedSensorData.h"
 
+struct CommMessage;  // defined in part3_config.h
+
 struct SensorAcquisitionConfig {
   uint32_t loadIterations;
 };
