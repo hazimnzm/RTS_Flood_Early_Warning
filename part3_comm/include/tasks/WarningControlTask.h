@@ -2,11 +2,11 @@
 
 #include <cstdint>
 #include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
 #include <freertos/task.h>
 
 #include "core/ITask.h"
-#include "core/SystemTypes.h"
+
+struct CommMessage;  // defined in part3_config.h
 
 struct WarningControlConfig {
   uint8_t ledPin;
@@ -18,15 +18,15 @@ struct WarningControlConfig {
 
 // AT03, Warning Control. Event-driven, highest application priority (4),
 // 100 ms relative deadline.
-// Waits on the flood queue, sets the siren, and sends a timing record to AT04.
-// Never prints, and blocks only while waiting for the next event.
+// Waits on urgentQueue, sets the siren, stamps recv_done_ms, and forwards the
+// same message to routineQueue so AT04 can log it.
+// Never prints, and blocks only while waiting for the next message.
 class WarningControlTask final : public ITask {
  public:
   static constexpr uint32_t kDeadlineUs = 100000;
 
-  // floodQueue items: FloodEvent. logQueue items: LogRecord.
-  WarningControlTask(QueueHandle_t floodQueue, QueueHandle_t logQueue,
-                     const WarningControlConfig& config);
+  // Uses the shared urgentQueue and routineQueue, so create them before start().
+  explicit WarningControlTask(const WarningControlConfig& config);
   WarningControlTask(const WarningControlTask&) = delete;
   WarningControlTask& operator=(const WarningControlTask&) = delete;
 
@@ -38,17 +38,15 @@ class WarningControlTask final : public ITask {
 
   // Safe to read from another task (single writer).
   bool sirenOn() const;
-  uint32_t logSendFailures() const;  // log records lost (not retried)
+  uint32_t forwardFailures() const;  // messages not passed to AT04 (not retried)
 
  private:
   void run();
-  void runJob(const FloodEvent& event);
+  void runJob(CommMessage& message);
   void setSiren(bool on);
 
-  const QueueHandle_t floodQueue_;
-  const QueueHandle_t logQueue_;
   const WarningControlConfig config_;
   TaskHandle_t handle_ = nullptr;
   volatile bool sirenOn_ = false;
-  volatile uint32_t logSendFailures_ = 0;
+  volatile uint32_t forwardFailures_ = 0;
 };
