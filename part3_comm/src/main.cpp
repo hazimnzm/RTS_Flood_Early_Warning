@@ -24,7 +24,6 @@ static constexpr UBaseType_t kLinkPriority = 5;
 
 void setup() {
   Serial.begin(115200);
-  analogReadResolution(12);
 
   linkQueueMutex = xSemaphoreCreateMutex();
   pendingQueue = xQueueCreate(QUEUE_LENGTH, sizeof(CommMessage));
@@ -63,9 +62,8 @@ void setup() {
   const uint32_t iterationsPerMs = measureIterationsPerMs();
   const ScheduleEpoch epoch = captureScheduleEpoch(pdMS_TO_TICKS(50));
 
-  static FloodAnalysisTask at02(sensorData, floodQueue, logQueue, epoch, FloodAnalysisConfig{});
-  static SensorAcquisitionTask at01(sensorData, logQueue, epoch,
-                                    SensorAcquisitionConfig{0, iterationsPerMs});
+  static FloodAnalysisTask at02(sensorData, floodQueue, epoch, FloodAnalysisConfig{});
+  static SensorAcquisitionTask at01(sensorData, epoch, SensorAcquisitionConfig{iterationsPerMs});
   static WarningControlTask at03(floodQueue, logQueue, WarningControlConfig{9, 18, 2000});
   static MonitoringLoggingTask at04(logQueue);
 

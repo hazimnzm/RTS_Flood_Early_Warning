@@ -20,17 +20,17 @@ struct FloodAnalysisConfig {
 };
 
 // AT02, Flood Analysis. Periodic, 100 ms period, 100 ms relative deadline.
-// Reads the latest 4 readings from AT01, runs the flood rule and sends
-// Confirmed/Cleared events to AT03 and timing records to AT04.
+// Reads the latest 4 readings from AT01, runs the flood rule, and sends
+// communication messages plus flood events for the current AT03 implementation.
 // Never blocks on a queue and never prints.
 class FloodAnalysisTask final : public ITask {
  public:
   static constexpr uint32_t kPeriodUs = 100000;
   static constexpr uint32_t kDeadlineUs = 100000;
 
-  // floodQueue items: FloodEvent. logQueue items: LogRecord.
+  // floodQueue items: FloodEvent. Communication messages go to pendingQueue.
   FloodAnalysisTask(SharedSensorData& sensorData, QueueHandle_t floodQueue,
-                    QueueHandle_t logQueue, const ScheduleEpoch& epoch,
+                    const ScheduleEpoch& epoch,
                     const FloodAnalysisConfig& config);
   FloodAnalysisTask(const FloodAnalysisTask&) = delete;
   FloodAnalysisTask& operator=(const FloodAnalysisTask&) = delete;
@@ -44,7 +44,7 @@ class FloodAnalysisTask final : public ITask {
   // Diagnostics, safe to read from another task (single writer, 32-bit values).
   uint32_t floodSendFailures() const;  // failed xQueueSend attempts on the flood queue
   uint32_t floodEventsDropped() const;  // events lost because the retry buffer was full
-  uint32_t logSendFailures() const;     // log records lost (not retried)
+  uint32_t messageSendFailures() const;  // communication messages lost
 
  private:
   struct PendingEvent {
@@ -57,11 +57,10 @@ class FloodAnalysisTask final : public ITask {
   void runJob(uint32_t jobId);
   void queueEvent(uint32_t jobId, const FloodAssessment& assessment);
   void flushPendingEvents();
-  void sendLog(const LogRecord& record);
+  void sendMessage(const CommMessage& message);
 
   SharedSensorData& sensorData_;
   const QueueHandle_t floodQueue_;
-  const QueueHandle_t logQueue_;
   const ScheduleEpoch epoch_;
   const uint32_t iterationsBefore_;
   const uint32_t iterationsAfter_;
@@ -76,5 +75,5 @@ class FloodAnalysisTask final : public ITask {
 
   volatile uint32_t floodSendFailures_ = 0;
   volatile uint32_t floodEventsDropped_ = 0;
-  volatile uint32_t logSendFailures_ = 0;
+  volatile uint32_t messageSendFailures_ = 0;
 };

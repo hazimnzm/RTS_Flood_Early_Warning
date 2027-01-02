@@ -1,37 +1,26 @@
-﻿// PART 3 COPY of AT01. Owner: Member 1 (Jaya). Behaviour is still the Part 2 behaviour.
-// TODO: replace analogRead with a scripted level array (0-300 cm) indexed by jobId.
-// TODO: send TWO MSG_ROUTINE messages (level, sensor status) to pendingQueue per reading.
-//       With only one, the link is already sending it when the alert arrives.
-// Keep the CPU load unchanged. See part3_config.h.
+﻿#include "tasks/SensorAcquisitionTask.h"
 
-#include "tasks/SensorAcquisitionTask.h"
-
-#include <Arduino.h>
+#include <cstddef>
 
 #include "core/Clock.h"
 #include "core/CpuLoad.h"
+#include "part3_config.h"
 
 namespace {
-constexpr int kAdcMax = 4095;
-constexpr int32_t kMaxLevelMm = 3000;
+constexpr int kScriptedLevelsCm[] = {20, 20, 20, 20, 250, 250, 250, 250,
+                                     20, 20, 20, 20, 20, 20, 20, 20, 20, 20};
 
-bool isValidAdcReading(int raw) {
-  return raw >= 0 && raw <= kAdcMax;
-}
-
-int32_t adcToLevelMm(int raw) {
-  if (!isValidAdcReading(raw)) {
-    return -1;
-  }
-  return static_cast<int32_t>(raw) * kMaxLevelMm / kAdcMax;
+int scriptedLevelCm(uint32_t jobId) {
+  constexpr size_t kScriptLength = sizeof(kScriptedLevelsCm) / sizeof(kScriptedLevelsCm[0]);
+  const size_t index = jobId < kScriptLength ? jobId : kScriptLength - 1;
+  return kScriptedLevelsCm[index];
 }
 }  // namespace
 
 SensorAcquisitionTask::SensorAcquisitionTask(SharedSensorData& sensorData,
-                                             QueueHandle_t logQueue,
                                              const ScheduleEpoch& epoch,
                                              const SensorAcquisitionConfig& config)
-    : sensorData_(sensorData), logQueue_(logQueue), epoch_(epoch), config_(config) {}
+    : sensorData_(sensorData), epoch_(epoch), config_(config) {}
 
 const char* SensorAcquisitionTask::name() const {
   return "SensorAcquisition";
@@ -49,11 +38,10 @@ bool SensorAcquisitionTask::start() {
   if (handle_ != nullptr) {
     return true;
   }
-  if (logQueue_ == nullptr) {
+  if (pendingQueue == nullptr) {
     return false;
   }
 
-  pinMode(config_.sensorPin, INPUT);
   const BaseType_t result = xTaskCreate(
       [](void* context) { static_cast<SensorAcquisitionTask*>(context)->run(); },
       name(), stackSize(), this, priority(), &handle_);
@@ -68,8 +56,8 @@ uint32_t SensorAcquisitionTask::pushFailures() const {
   return pushFailures_;
 }
 
-uint32_t SensorAcquisitionTask::logSendFailures() const {
-  return logSendFailures_;
+uint32_t SensorAcquisitionTask::messageSendFailures() const {
+  return messageSendFailures_;
 }
 
 void SensorAcquisitionTask::run() {
@@ -86,12 +74,10 @@ void SensorAcquisitionTask::run() {
 }
 
 void SensorAcquisitionTask::runJob(uint32_t jobId) {
-  const uint64_t releaseUs = scheduledReleaseUs(epoch_, jobId, kPeriodUs);
-  const uint64_t startUs = nowUs();
-  const int raw = analogRead(config_.sensorPin);
+  const int waterLevelCm = scriptedLevelCm(jobId);
+  const int32_t levelMm = waterLevelCm * 10;
   const uint64_t sampledAtUs = nowUs();
-  const bool valid = isValidAdcReading(raw);
-  const int32_t levelMm = adcToLevelMm(raw);
+  constexpr bool valid = true;
 
   burnIterations(config_.loadIterations);
 
@@ -105,26 +91,22 @@ void SensorAcquisitionTask::runJob(uint32_t jobId) {
     pushFailures_ = pushFailures_ + 1;
   }
 
-  const uint64_t finishUs = nowUs();
-  LogRecord record = {};
-  record.type = LogType::JobTiming;
-  record.task = TaskId::AT01;
-  record.jobId = jobId;
-  record.releaseUs = releaseUs;
-  record.startUs = startUs;
-  record.finishUs = finishUs;
-  record.deadlineUs = kDeadlineUs;
-  record.levelMm = levelMm;
-  sendLog(record);
-
-  if (!valid || !pushed) {
-    record.type = LogType::SensorFault;
-    sendLog(record);
+  const float generatedAtMs = getClockMs();
+  for (int messageIndex = 0; messageIndex < 2; ++messageIndex) {
+    CommMessage message = {};
+    message.msg_id = allocateMessageId();
+    message.type = MSG_ROUTINE;
+    message.gen_time_ms = generatedAtMs;
+    message.water_level_cm = waterLevelCm;
+    message.sensor_valid = valid;
+    message.is_sensor_status = messageIndex == 1;
+    message.action = ACTION_NONE;
+    sendMessage(message);
   }
 }
 
-void SensorAcquisitionTask::sendLog(const LogRecord& record) {
-  if (xQueueSend(logQueue_, &record, 0) != pdPASS) {
-    logSendFailures_ = logSendFailures_ + 1;
+void SensorAcquisitionTask::sendMessage(const CommMessage& message) {
+  if (xQueueSend(pendingQueue, &message, 0) != pdPASS) {
+    messageSendFailures_ = messageSendFailures_ + 1;
   }
 }

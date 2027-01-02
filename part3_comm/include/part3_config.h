@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <atomic>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -25,15 +26,22 @@ struct CommMessage {
   float link_start_ms; // set by LinkTask when transmission begins
   float recv_done_ms;  // set by AT03 (urgent) or AT04 (routine)
   int water_level_cm;  // payload, 0-300
+  bool sensor_valid;   // set on AT01 reading messages
+  bool is_sensor_status;
   MsgAction action;    // ACTION_NONE for routine logs
 };
+
+inline int allocateMessageId() {
+  static std::atomic<int> nextMessageId{1};
+  return nextMessageId.fetch_add(1, std::memory_order_relaxed);
+}
 
 // Switch to POLICY_URGENT_FIRST for the second run, then rebuild.
 constexpr CommPolicy ACTIVE_POLICY = POLICY_FIFO;
 
 constexpr uint32_t TX_DELAY_MS = 10;
 constexpr uint32_t URGENT_DEADLINE_MS = 20;  // same for both policies
-constexpr int MESSAGE_COUNT = 3;             // TODO: update once the AT01 script is fixed
+constexpr int MESSAGE_COUNT = 38;            // 36 readings plus flood confirmed/cleared
 constexpr int QUEUE_LENGTH = 8;
 
 // The one clock used for every timestamp.

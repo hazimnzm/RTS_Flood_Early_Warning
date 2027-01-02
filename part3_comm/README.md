@@ -28,12 +28,19 @@ Shared: `include/part3_config.h`. Tell the team before changing it or a task's `
 
 ## Shared contract
 
-`CommMessage`: `int msg_id` (unique across AT01 and AT02), `MsgType type`,
-`float gen_time_ms`, `float link_start_ms`, `float recv_done_ms`,
-`int water_level_cm`. Timestamps use `getClockMs()`.
+`CommMessage`: `int msg_id` (shared, unique increasing ID across AT01 and AT02),
+`MsgType type`, `float gen_time_ms`, `float link_start_ms`, `float recv_done_ms`,
+`int water_level_cm`, `bool sensor_valid`, `bool is_sensor_status`, and
+`MsgAction action`. Timestamps use `getClockMs()`. AT01 sends one routine water
+level message and one routine sensor-status message per reading.
 
 `TX_DELAY_MS = 10`, `URGENT_DEADLINE_MS = 20`, `ACTIVE_POLICY = POLICY_FIFO`,
-`MESSAGE_COUNT = 3` (update once the script is fixed), `QUEUE_LENGTH = 8`.
+`MESSAGE_COUNT = 38` (36 routine reading messages plus confirmed/cleared alerts),
+`QUEUE_LENGTH = 8`.
+
+AT01 scripts 20 cm for four readings, 250 cm for four readings, then 20 cm
+through reading 18. This triggers one confirmed and one cleared flood decision;
+later readings stay at 20 cm.
 
 CSV header:
 

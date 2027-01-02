@@ -10,18 +10,17 @@
 #include "core/SharedSensorData.h"
 
 struct SensorAcquisitionConfig {
-  uint8_t sensorPin;
   uint32_t loadIterations;
 };
 
-// AT01 samples the sensor periodically and publishes readings for AT02.
+// AT01 publishes scripted periodic readings for AT02 and routine comm messages.
 class SensorAcquisitionTask final : public ITask {
  public:
   static constexpr uint32_t kPeriodUs = 100000;
   static constexpr uint32_t kDeadlineUs = 100000;
 
-  SensorAcquisitionTask(SharedSensorData& sensorData, QueueHandle_t logQueue,
-                        const ScheduleEpoch& epoch, const SensorAcquisitionConfig& config);
+  SensorAcquisitionTask(SharedSensorData& sensorData, const ScheduleEpoch& epoch,
+                        const SensorAcquisitionConfig& config);
   SensorAcquisitionTask(const SensorAcquisitionTask&) = delete;
   SensorAcquisitionTask& operator=(const SensorAcquisitionTask&) = delete;
 
@@ -32,18 +31,17 @@ class SensorAcquisitionTask final : public ITask {
   TaskHandle_t handle() const;
 
   uint32_t pushFailures() const;
-  uint32_t logSendFailures() const;
+  uint32_t messageSendFailures() const;
 
  private:
   void run();
   void runJob(uint32_t jobId);
-  void sendLog(const LogRecord& record);
+  void sendMessage(const CommMessage& message);
 
   SharedSensorData& sensorData_;
-  const QueueHandle_t logQueue_;
   const ScheduleEpoch epoch_;
   const SensorAcquisitionConfig config_;
   TaskHandle_t handle_ = nullptr;
   volatile uint32_t pushFailures_ = 0;
-  volatile uint32_t logSendFailures_ = 0;
+  volatile uint32_t messageSendFailures_ = 0;
 };

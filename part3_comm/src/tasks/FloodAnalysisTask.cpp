@@ -1,22 +1,17 @@
-﻿// PART 3 COPY of AT02. Owner: Member 1 (Jaya). Behaviour is still the Part 2 behaviour.
-// TODO: on a Confirmed flood, send a MSG_URGENT message to pendingQueue instead of
-//       sending the event straight to AT03.
-// Cleared events stay on floodQueue so AT03 can still turn the siren off.
-
-#include "tasks/FloodAnalysisTask.h"
+﻿#include "tasks/FloodAnalysisTask.h"
 
 #include "core/Clock.h"
 #include "core/CpuLoad.h"
+#include "part3_config.h"
 
 static_assert(FloodDetector::kWindowSize == SharedSensorData::kCapacity,
               "AT02 snapshots exactly one detector window");
 
 FloodAnalysisTask::FloodAnalysisTask(SharedSensorData& sensorData, QueueHandle_t floodQueue,
-                                     QueueHandle_t logQueue, const ScheduleEpoch& epoch,
+                                     const ScheduleEpoch& epoch,
                                      const FloodAnalysisConfig& config)
     : sensorData_(sensorData),
       floodQueue_(floodQueue),
-      logQueue_(logQueue),
       epoch_(epoch),
       iterationsBefore_(config.iterationsBefore),
       iterationsAfter_(config.iterationsAfter),
@@ -38,7 +33,7 @@ bool FloodAnalysisTask::start() {
   if (handle_ != nullptr) {
     return true;
   }
-  if (floodQueue_ == nullptr || logQueue_ == nullptr) {
+  if (floodQueue_ == nullptr || pendingQueue == nullptr) {
     return false;
   }
 
@@ -60,8 +55,8 @@ uint32_t FloodAnalysisTask::floodEventsDropped() const {
   return floodEventsDropped_;
 }
 
-uint32_t FloodAnalysisTask::logSendFailures() const {
-  return logSendFailures_;
+uint32_t FloodAnalysisTask::messageSendFailures() const {
+  return messageSendFailures_;
 }
 
 void FloodAnalysisTask::run() {
@@ -80,9 +75,6 @@ void FloodAnalysisTask::run() {
 }
 
 void FloodAnalysisTask::runJob(uint32_t jobId) {
-  const uint64_t releaseUs = scheduledReleaseUs(epoch_, jobId, kPeriodUs);
-  const uint64_t startUs = nowUs();
-
   SensorReading window[SharedSensorData::kCapacity];
   const size_t count = sensorData_.snapshot(window);
 
@@ -105,6 +97,15 @@ void FloodAnalysisTask::runJob(uint32_t jobId) {
   }
 
   if (assessment.decision != FloodDecision::None) {
+    CommMessage message = {};
+    message.msg_id = allocateMessageId();
+    message.type = assessment.decision == FloodDecision::Confirmed ? MSG_URGENT : MSG_ROUTINE;
+    message.gen_time_ms = getClockMs();
+    message.water_level_cm = static_cast<int>(assessment.levelMm / 10);
+    message.sensor_valid = true;
+    message.action = assessment.decision == FloodDecision::Confirmed ? ACTION_SIREN_ON
+                                                                     : ACTION_SIREN_OFF;
+    sendMessage(message);
     queueEvent(jobId, assessment);
   }
   // Sends new events, and retries any that failed in earlier jobs. AT03 has the
@@ -113,26 +114,6 @@ void FloodAnalysisTask::runJob(uint32_t jobId) {
 
   // The rest of the job runs after AT03, which is what shows the preemption.
   burnIterations(iterationsAfter_);
-
-  const uint64_t finishUs = nowUs();
-
-  LogRecord record = {};
-  record.type = LogType::JobTiming;
-  record.task = TaskId::AT02;
-  record.jobId = jobId;
-  record.releaseUs = releaseUs;
-  record.startUs = startUs;
-  record.finishUs = finishUs;
-  record.deadlineUs = kDeadlineUs;
-  record.levelMm = assessment.levelMm;
-  record.riseMm = assessment.riseMm;
-  sendLog(record);
-
-  if (assessment.decision != FloodDecision::None) {
-    record.type = assessment.decision == FloodDecision::Confirmed ? LogType::FloodConfirmed
-                                                                  : LogType::FloodCleared;
-    sendLog(record);
-  }
 }
 
 void FloodAnalysisTask::queueEvent(uint32_t jobId, const FloodAssessment& assessment) {
@@ -172,8 +153,8 @@ void FloodAnalysisTask::flushPendingEvents() {
   pendingCount_ -= sent;
 }
 
-void FloodAnalysisTask::sendLog(const LogRecord& record) {
-  if (xQueueSend(logQueue_, &record, 0) != pdPASS) {
-    logSendFailures_ = logSendFailures_ + 1;
+void FloodAnalysisTask::sendMessage(const CommMessage& message) {
+  if (xQueueSend(pendingQueue, &message, 0) != pdPASS) {
+    messageSendFailures_ = messageSendFailures_ + 1;
   }
 }
