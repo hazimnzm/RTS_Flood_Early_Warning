@@ -184,8 +184,8 @@ void setup() {
   printHeader();
   const ScheduleEpoch epoch = captureScheduleEpoch(pdMS_TO_TICKS(50));
   static SensorAcquisitionTask sensor(sensorData, logQueue, epoch, {0, iterationsPerMs});
-  static FloodAnalysisTask analysis(sensorData, floodQueue, logQueue, epoch, FloodAnalysisConfig{});
-  static WarningControlTask warning(floodQueue, logQueue, {9, 18, 2000});
+  static FloodAnalysisTask analysis(sensorData, floodQueue, logQueue, epoch, FloodAnalysisConfig{{}, iterationsPerMs, iterationsPerMs});
+  static WarningControlTask warning(floodQueue, logQueue, {9, 18, 2000, iterationsPerMs});
   static MonitoringLoggingTask monitoring(logQueue);
   gRun = {logQueue, epoch, &sensor, &analysis, &warning};
   if (!sensor.start() || !monitoring.start() || !warning.start() || !analysis.start()) {

@@ -18,7 +18,7 @@ struct SensorAcquisitionConfig {
 class SensorAcquisitionTask final : public ITask {
  public:
   static constexpr uint32_t kPeriodUs = 100000;
-  static constexpr uint32_t kDeadlineUs = 100000;
+  static constexpr uint32_t kDeadlineUs = 20000;
 
   SensorAcquisitionTask(SharedSensorData& sensorData, QueueHandle_t logQueue,
                         const ScheduleEpoch& epoch, const SensorAcquisitionConfig& config);
